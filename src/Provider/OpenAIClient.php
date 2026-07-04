@@ -225,7 +225,7 @@ final class OpenAIClient implements ProviderClient {
 		}
 
 		if ( isset( $row['url'] ) && is_string( $row['url'] ) ) {
-			$fetched = $this->http->get_raw( $row['url'] );
+			$fetched = $this->http->get_raw( $row['url'], array(), 120.0 );
 			return $fetched->is_success() ? $fetched->value() : null;
 		}
 
