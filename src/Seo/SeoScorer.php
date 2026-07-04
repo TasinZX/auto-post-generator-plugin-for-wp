@@ -27,7 +27,7 @@ final class SeoScorer {
 	 * @param string $focus_keyword The focus keyword/phrase.
 	 * @param string $content       The assembled block markup.
 	 */
-	public function score( string $title, string $meta, string $focus_keyword, string $content ): SeoScore {
+	public function score( string $title, string $meta, string $focus_keyword, string $content, bool $images_expected = true, bool $links_expected = true ): SeoScore {
 		$plain    = $this->plain_text( $content );
 		$words    = str_word_count( $plain );
 		$kw       = strtolower( trim( $focus_keyword ) );
@@ -46,9 +46,17 @@ final class SeoScorer {
 			$this->check( __( 'Meta description 120–160 characters', 'cerneo-ai-publisher' ), $this->between( mb_strlen( $meta ), 120, 160 ), 10 ),
 			$this->check( __( 'At least 600 words of depth', 'cerneo-ai-publisher' ), $words >= 600, 12 ),
 			$this->check( __( 'Clear heading structure (2+ sections)', 'cerneo-ai-publisher' ), $this->heading_count( $content ) >= 2, 6 ),
-			$this->check( __( 'Contains at least one image', 'cerneo-ai-publisher' ), str_contains( $content, 'wp:image' ), 4 ),
-			$this->check( __( 'Contains an internal link', 'cerneo-ai-publisher' ), $this->has_internal_link( $content ), 4 ),
 		);
+
+		// Image and internal-link checks only count when they are actually
+		// applicable, so a legitimately image-free post or a brand-new site with
+		// nothing to link to yet is not penalised into failing the quality gate.
+		if ( $images_expected ) {
+			$checks[] = $this->check( __( 'Contains at least one image', 'cerneo-ai-publisher' ), str_contains( $content, 'wp:image' ), 6 );
+		}
+		if ( $links_expected ) {
+			$checks[] = $this->check( __( 'Contains an internal link', 'cerneo-ai-publisher' ), $this->has_internal_link( $content ), 4 );
+		}
 
 		return new SeoScore( $this->weigh( $checks ), $checks );
 	}

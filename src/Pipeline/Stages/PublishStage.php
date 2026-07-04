@@ -16,6 +16,7 @@ use Cerneo\Publishing\PostData;
 use Cerneo\Publishing\PostPublisher;
 use Cerneo\Publishing\PrePublishValidator;
 use Cerneo\Publishing\SeoMeta;
+use Cerneo\Seo\SeoScorer;
 use Cerneo\Support\ErrorType;
 use Cerneo\Support\Result;
 
@@ -32,6 +33,7 @@ final class PublishStage implements Stage {
 		private readonly PostPublisher $publisher,
 		private readonly ?SeoMeta $seo = null,
 		private readonly ?PrePublishValidator $validator = null,
+		private readonly ?SeoScorer $scorer = null,
 	) {}
 
 	public function stage(): PipelineStage {
@@ -53,8 +55,7 @@ final class PublishStage implements Stage {
 		$content = $this->str( $assembled, 'content', '' );
 		$content = $this->inject_inline_images( $content, $images );
 
-		$seo_score = isset( $assembled['seo_score'] ) ? (int) $assembled['seo_score'] : 100;
-		$category  = (int) $settings->get( 'publishing.category_id', 0 );
+		$category   = (int) $settings->get( 'publishing.category_id', 0 );
 		$categories = $category > 0 ? array( $category ) : array();
 		$tags       = $this->tag_names( $settings->get( 'publishing.tags', array() ) );
 		$faq        = ( isset( $assembled['faq'] ) && is_array( $assembled['faq'] ) ) ? $assembled['faq'] : array();
@@ -63,10 +64,14 @@ final class PublishStage implements Stage {
 			? $images['featured_attachment']
 			: 0;
 
+		// Score the article now that it is final — images inserted, links added —
+		// so the quality gate reflects exactly what will be published.
+		$seo_score = $this->final_seo_score( $context, $assembled, $content );
+
 		// Completeness gate: verify every required piece before going live. If
 		// anything required is missing the post is held as a draft, never published.
 		$validation = null !== $this->validator
-			? $this->validator->validate( $assembled, $images, $content, $featured, $categories, $tags )
+			? $this->validator->validate( $assembled, $images, $content, $featured, $categories, $tags, $seo_score )
 			: array( 'passed' => true, 'items' => array() );
 
 		$status = $this->post_status( $context, (bool) $validation['passed'] );
@@ -178,6 +183,34 @@ final class PublishStage implements Stage {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * The final SEO score for the article as it will be published. Image and
+	 * internal-link checks only count when they actually apply (an image model is
+	 * configured; link targets existed), so legitimate choices are not penalised.
+	 *
+	 * @param array<string, mixed> $assembled Assemble payload.
+	 */
+	private function final_seo_score( PipelineContext $context, array $assembled, string $content ): int {
+		if ( null === $this->scorer ) {
+			return 100;
+		}
+
+		$settings    = $context->services->settings;
+		$image_model = (string) $settings->get( 'models.image_model', '' );
+		$images_on   = '' !== trim( $image_model )
+			&& ( (bool) $settings->get( 'images.featured', true ) || (int) $settings->get( 'images.inline_count', 0 ) > 0 );
+		$links_on    = ! empty( $assembled['links_available'] );
+
+		return $this->scorer->score(
+			$this->str( $assembled, 'title', $context->job->keyword ),
+			$this->str( $assembled, 'meta_description', '' ),
+			$this->str( $assembled, 'focus_keyword', $context->job->keyword ),
+			$content,
+			$images_on,
+			$links_on,
+		)->score;
 	}
 
 	/**

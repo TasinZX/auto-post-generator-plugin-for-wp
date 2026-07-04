@@ -15,7 +15,6 @@ use Cerneo\Linking\InternalLinker;
 use Cerneo\Linking\LinkIndex;
 use Cerneo\Pipeline\PipelineContext;
 use Cerneo\Pipeline\Stage;
-use Cerneo\Seo\SeoScorer;
 use Cerneo\Support\ErrorType;
 use Cerneo\Support\Result;
 
@@ -30,7 +29,6 @@ final class AssembleStage implements Stage {
 
 	public function __construct(
 		private readonly BlockBuilder $blocks,
-		private readonly SeoScorer $scorer,
 		private readonly LinkIndex $link_index,
 		private readonly InternalLinker $linker,
 	) {}
@@ -114,9 +112,13 @@ final class AssembleStage implements Stage {
 		$content = implode( "\n\n", array_filter( $parts, static fn ( string $p ): bool => '' !== $p ) );
 
 		// Internal linking (deterministic, excludes the post being generated).
+		// Whether any link targets existed is recorded so the final SEO score does
+		// not penalise a brand-new site that has nothing to link to yet.
+		$links_available = false;
 		if ( (bool) $settings->get( 'linking.internal_enabled', true ) ) {
 			$max     = (int) $settings->get( 'linking.internal_max', 4 );
 			$targets = $this->link_index->candidates( (int) ( $context->job->post_id ?? 0 ) );
+			$links_available = array() !== $targets;
 			$content = $this->linker->apply( $content, $targets, $max );
 		}
 
@@ -124,8 +126,9 @@ final class AssembleStage implements Stage {
 		$meta  = $this->str( $plan, 'meta_description', '' );
 		$focus = $this->str( $plan, 'focus_keyword', $context->job->keyword );
 
-		$seo = $this->scorer->score( $title, $meta, $focus, $content );
-
+		// Note: the final SEO score is computed later, in the publish stage, once
+		// the generated images have been inserted — so the score reflects the
+		// article exactly as it will appear.
 		$context->save_payload(
 			$this->stage()->value,
 			array(
@@ -135,17 +138,15 @@ final class AssembleStage implements Stage {
 				'focus_keyword'    => $focus,
 				'content'          => $content,
 				'faq'              => $faq_pairs,
-				'seo_score'        => $seo->score,
-				'seo_issues'       => $seo->failed_labels(),
+				'links_available'  => $links_available,
 			)
 		);
 
 		$context->services->logger->debug(
 			'Article assembled.',
 			array(
-				'job_id'    => $context->job->id,
-				'seo_score' => $seo->score,
-				'toc'       => count( $toc ),
+				'job_id' => $context->job->id,
+				'toc'    => count( $toc ),
 			)
 		);
 

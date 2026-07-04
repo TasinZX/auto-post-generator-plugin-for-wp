@@ -14,14 +14,16 @@ use Cerneo\Cost\PriceProvider;
 use Cerneo\Provider\Dto\ImageRequest;
 use Cerneo\Provider\ProviderClient;
 use Cerneo\Settings\Settings;
+use Cerneo\Support\ErrorType;
 use Cerneo\Support\Logger;
 use Cerneo\Support\Result;
 
 /**
  * Generates images via the provider, imports them into the media library, and
  * records costs (§7.12, FR-IMG). Handles refusals by retrying with a safer
- * prompt up to a bounded number of times (FR-IMG-05); on exhaustion, skips the
- * image with a warning rather than blocking the article.
+ * prompt up to a bounded number of times (FR-IMG-05); on exhaustion it returns a
+ * typed failure so the pipeline can stop and retry rather than publish an article
+ * with missing images. Returns attachment_id 0 only when no image model is set.
  */
 final class ImageService {
 
@@ -61,14 +63,16 @@ final class ImageService {
 
 		if ( $result->is_failure() ) {
 			$this->logger->warning(
-				'Image generation failed after retries; skipping.',
+				'Image generation failed after retries.',
 				array(
 					'job_id' => $job_id,
 					'prompt' => mb_substr( $prompt, 0, 100 ),
 					'error'  => $result->error()?->message ?? '',
 				)
 			);
-			return Result::success( array( 'attachment_id' => 0, 'alt' => $alt ) );
+			// Surface the real failure so the pipeline can stop and retry rather
+			// than silently publishing an article with no image.
+			return $result;
 		}
 
 		/** @var \Cerneo\Provider\Dto\ImageResponse $response */
@@ -80,16 +84,16 @@ final class ImageService {
 		}
 
 		if ( array() === $response->images ) {
-			return Result::success( array( 'attachment_id' => 0, 'alt' => $alt ) );
+			return Result::fail( ErrorType::Data, 'The image provider returned no image data.', 'empty_image_result' );
 		}
 
 		$import_result = $this->importer->import( $response->images[0], $filename, $alt, $caption, $post_id );
 		if ( $import_result->is_failure() ) {
 			$this->logger->warning(
-				'Image import failed; continuing without image.',
+				'Image import into the media library failed.',
 				array( 'job_id' => $job_id, 'error' => $import_result->error()?->message ?? '' )
 			);
-			return Result::success( array( 'attachment_id' => 0, 'alt' => $alt ) );
+			return $import_result;
 		}
 
 		/** @var int $attachment_id */

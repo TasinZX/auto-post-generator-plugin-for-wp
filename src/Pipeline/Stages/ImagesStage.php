@@ -13,6 +13,7 @@ use Cerneo\Domain\PipelineStage;
 use Cerneo\Images\ImageService;
 use Cerneo\Pipeline\PipelineContext;
 use Cerneo\Pipeline\Stage;
+use Cerneo\Support\ErrorType;
 use Cerneo\Support\Result;
 
 /**
@@ -68,29 +69,36 @@ final class ImagesStage implements Stage {
 		$featured = null;
 		$inline   = array();
 
-		// Featured image.
+		// Featured image — a hard dependency when enabled. A failure stops the
+		// pipeline (and is retried by the queue) rather than publishing without it.
 		if ( (bool) $settings->get( 'images.featured', true ) ) {
 			$description = isset( $plan['featured_image'] ) && is_string( $plan['featured_image'] ) && '' !== $plan['featured_image']
 				? $plan['featured_image']
 				: sprintf( 'A striking hero image for an article about %s', $title );
 
-			$featured = $this->generate( $context, $post_id, $description, $style, $title, $slug . '-featured.png' );
+			$result = $this->generate( $context, $post_id, $description, $style, $title, $slug . '-featured.png' );
+			if ( $result->is_failure() ) {
+				return $result;
+			}
+			$featured = (int) $result->value();
 		}
 
-		// Inline images, bounded by the configured count.
+		// Inline images, bounded by the configured count. Each is also required
+		// when inline images are enabled, so the article is never half-illustrated.
 		$max_inline   = max( 0, (int) $settings->get( 'images.inline_count', 2 ) );
 		$descriptions = ( isset( $plan['inline_images'] ) && is_array( $plan['inline_images'] ) )
 			? array_slice( array_values( array_filter( $plan['inline_images'], 'is_string' ) ), 0, $max_inline )
 			: array();
 
 		foreach ( $descriptions as $i => $description ) {
-			$attachment = $this->generate( $context, $post_id, $description, $style, $title, sprintf( '%s-%d.png', $slug, $i + 1 ) );
-			if ( null !== $attachment ) {
-				$inline[] = array(
-					'attachment_id' => $attachment,
-					'alt'           => $description,
-				);
+			$result = $this->generate( $context, $post_id, $description, $style, $title, sprintf( '%s-%d.png', $slug, $i + 1 ) );
+			if ( $result->is_failure() ) {
+				return $result;
 			}
+			$inline[] = array(
+				'attachment_id' => (int) $result->value(),
+				'alt'           => $description,
+			);
 		}
 
 		$context->save_payload(
@@ -115,10 +123,11 @@ final class ImagesStage implements Stage {
 	}
 
 	/**
-	 * Generate and import one image; returns the attachment ID or null when the
-	 * image failed (which is logged and non-fatal).
+	 * Generate and import one image.
+	 *
+	 * @return Result<int> The attachment id on success, or the underlying failure.
 	 */
-	private function generate( PipelineContext $context, int $post_id, string $description, string $style, string $topic, string $filename ): ?int {
+	private function generate( PipelineContext $context, int $post_id, string $description, string $style, string $topic, string $filename ): Result {
 		$prompt = sprintf( '%s. Style: %s. Topic: %s. No text or watermarks in the image.', $description, $style, $topic );
 
 		$result = $this->image_service->generate_and_import(
@@ -132,11 +141,17 @@ final class ImagesStage implements Stage {
 		);
 
 		if ( $result->is_failure() ) {
-			return null;
+			return $result;
 		}
 
 		/** @var array{attachment_id: int, alt: string} $img */
 		$img = $result->value();
-		return $img['attachment_id'] > 0 ? $img['attachment_id'] : null;
+		$id  = (int) $img['attachment_id'];
+
+		if ( $id <= 0 ) {
+			return Result::fail( ErrorType::Data, 'The generated image could not be saved to the media library.', 'image_not_saved' );
+		}
+
+		return Result::success( $id );
 	}
 }

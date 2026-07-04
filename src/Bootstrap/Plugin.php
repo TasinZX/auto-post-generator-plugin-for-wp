@@ -367,12 +367,16 @@ final class Plugin {
 					new DraftStage(),
 					new AssembleStage(
 						$c->get( 'block_builder' ),
-						$c->get( 'seo_scorer' ),
 						$c->get( 'link_index' ),
 						$c->get( 'internal_linker' ),
 					),
 					new ImagesStage( $c->get( 'image_service' ) ),
-					new PublishStage( $c->get( 'post_publisher' ), $c->get( 'seo_meta' ), $c->get( 'pre_publish_validator' ) ),
+					new PublishStage(
+						$c->get( 'post_publisher' ),
+						$c->get( 'seo_meta' ),
+						$c->get( 'pre_publish_validator' ),
+						$c->get( 'seo_scorer' ),
+					),
 				)
 			)
 		);

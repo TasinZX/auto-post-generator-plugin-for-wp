@@ -98,7 +98,9 @@ final class OpenAIClient implements ProviderClient {
 			'n'      => max( 1, $request->count ),
 		);
 
-		$result = $this->http->post_json( $this->url( '/images/generations' ), $body, $this->auth_headers() );
+		// Image generation (especially the gpt-image models) can take well over a
+		// minute, so allow a generous timeout rather than failing prematurely.
+		$result = $this->http->post_json( $this->url( '/images/generations' ), $body, $this->auth_headers(), 120.0 );
 		if ( $result->is_failure() ) {
 			return $result;
 		}

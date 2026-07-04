@@ -37,14 +37,14 @@ final class PrePublishValidator {
 	 * @param int                  $featured   Featured attachment id (0 if none).
 	 * @param array<int, int>      $categories Assigned category ids.
 	 * @param array<int, string>   $tags       Assigned tag names.
+	 * @param int                  $seo_score  Final SEO score (0-100) of the published content.
 	 * @return array{passed: bool, items: array<int, array{key: string, label: string, status: string, required: bool, note: string}>}
 	 */
-	public function validate( array $assembled, array $images, string $content, int $featured, array $categories, array $tags ): array {
+	public function validate( array $assembled, array $images, string $content, int $featured, array $categories, array $tags, int $seo_score ): array {
 		$title     = $this->str( $assembled, 'title' );
 		$meta      = $this->str( $assembled, 'meta_description' );
 		$slug      = $this->str( $assembled, 'slug' );
 		$keyword   = $this->str( $assembled, 'focus_keyword' );
-		$seo_score = isset( $assembled['seo_score'] ) ? (int) $assembled['seo_score'] : 0;
 		$words     = str_word_count( wp_strip_all_tags( $content ) );
 		$target    = max( 1, (int) $this->settings->get( 'content.target_words', 1500 ) );
 		$min_score = (int) $this->settings->get( 'seo.min_score', 0 );
