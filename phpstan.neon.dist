@@ -1,0 +1,15 @@
+parameters:
+    # §38 targets PHPStan max; a documented baseline may be added only if strictly necessary.
+    level: max
+    paths:
+        - src
+    excludePaths:
+        analyse:
+            - vendor/*
+            - tests/fixtures/*
+    bootstrapFiles:
+        - tests/phpstan-bootstrap.php
+    treatPhpDocTypesAsCertain: false
+
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon

@@ -1,0 +1,656 @@
+/**
+ * Cerneo AI Publisher — admin design system.
+ * Modern, calm, and readable inside wp-admin. No build step.
+ */
+
+.cerneo {
+	--c-bg: #ffffff;
+	--c-surface: #ffffff;
+	--c-border: #e4e4e7;
+	--c-text: #18181b;
+	--c-text-soft: #71717a;
+	--c-primary: #4f46e5;
+	--c-primary-hover: #4338ca;
+	--c-primary-soft: #eef2ff;
+	--c-success: #16a34a;
+	--c-success-soft: #f0fdf4;
+	--c-warning: #d97706;
+	--c-warning-soft: #fffbeb;
+	--c-danger: #dc2626;
+	--c-danger-soft: #fef2f2;
+	--c-radius: 12px;
+	--c-radius-sm: 8px;
+	--c-shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 4px 16px rgba(24, 24, 27, 0.05);
+
+	max-width: 860px;
+	margin: 20px auto 40px;
+	padding: 0 12px;
+	color: var(--c-text);
+	font-size: 14px;
+	line-height: 1.55;
+}
+
+/* ----------------------------------------------------------------------
+ * Header
+ * ------------------------------------------------------------------- */
+
+.cerneo-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin: 4px 0 20px;
+}
+
+.cerneo-header__brand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.cerneo-header__brand h1 {
+	margin: 0;
+	padding: 0;
+	font-size: 22px;
+	font-weight: 650;
+	color: var(--c-text);
+	line-height: 1.2;
+}
+
+.cerneo-header__logo {
+	display: inline-grid;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+	background: linear-gradient(135deg, #6366f1, #8b5cf6);
+	color: #fff;
+	font-size: 17px;
+}
+
+/* ----------------------------------------------------------------------
+ * Cards
+ * ------------------------------------------------------------------- */
+
+.cerneo-card {
+	background: var(--c-surface);
+	border: 1px solid var(--c-border);
+	border-radius: var(--c-radius);
+	box-shadow: var(--c-shadow);
+	padding: 22px 24px;
+	margin-bottom: 18px;
+}
+
+.cerneo-card > h2 {
+	margin: 0 0 16px;
+	padding: 0;
+	font-size: 15px;
+	font-weight: 650;
+	color: var(--c-text);
+}
+
+.cerneo-card--warning {
+	border-color: #fcd34d;
+	background: var(--c-warning-soft);
+}
+
+/* ----------------------------------------------------------------------
+ * Stats
+ * ------------------------------------------------------------------- */
+
+.cerneo-stats {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 14px;
+	margin-bottom: 18px;
+}
+
+@media (max-width: 640px) {
+	.cerneo-stats { grid-template-columns: 1fr; }
+}
+
+.cerneo-stat {
+	background: var(--c-surface);
+	border: 1px solid var(--c-border);
+	border-radius: var(--c-radius);
+	box-shadow: var(--c-shadow);
+	padding: 14px 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.cerneo-stat__label {
+	color: var(--c-text-soft);
+	font-size: 12px;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.cerneo-stat__value {
+	font-size: 22px;
+	font-weight: 650;
+}
+
+/* ----------------------------------------------------------------------
+ * Buttons
+ * ------------------------------------------------------------------- */
+
+.cerneo-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 16px;
+	border-radius: var(--c-radius-sm);
+	border: 1px solid transparent;
+	font-size: 13px;
+	font-weight: 550;
+	line-height: 1.4;
+	cursor: pointer;
+	text-decoration: none;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.cerneo-btn:focus-visible {
+	outline: 2px solid var(--c-primary);
+	outline-offset: 2px;
+}
+
+.cerneo-btn--primary {
+	background: var(--c-primary);
+	color: #fff;
+}
+
+.cerneo-btn--primary:hover {
+	background: var(--c-primary-hover);
+	color: #fff;
+}
+
+.cerneo-btn--ghost {
+	background: transparent;
+	border-color: var(--c-border);
+	color: var(--c-text);
+}
+
+.cerneo-btn--ghost:hover {
+	border-color: var(--c-primary);
+	color: var(--c-primary);
+}
+
+.cerneo-btn[disabled] {
+	opacity: 0.55;
+	cursor: default;
+}
+
+/* ----------------------------------------------------------------------
+ * Forms
+ * ------------------------------------------------------------------- */
+
+.cerneo-field {
+	margin-bottom: 16px;
+}
+
+.cerneo-field:last-child {
+	margin-bottom: 0;
+}
+
+.cerneo-field > label,
+.cerneo-field__label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 6px;
+	color: var(--c-text);
+}
+
+.cerneo-field-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 18px;
+	margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+	.cerneo-field-grid { grid-template-columns: 1fr; }
+}
+
+.cerneo-field__row {
+	display: flex;
+	gap: 8px;
+}
+
+.cerneo-field__row input {
+	flex: 1;
+}
+
+.cerneo input[type="text"],
+.cerneo input[type="password"],
+.cerneo input[type="number"],
+.cerneo select,
+.cerneo textarea {
+	width: 100%;
+	max-width: none;
+	padding: 9px 12px;
+	border: 1px solid var(--c-border);
+	border-radius: var(--c-radius-sm);
+	background: var(--c-surface);
+	color: var(--c-text);
+	font-size: 14px;
+	line-height: 1.4;
+	box-shadow: none;
+}
+
+.cerneo input:focus,
+.cerneo select:focus,
+.cerneo textarea:focus {
+	border-color: var(--c-primary);
+	box-shadow: 0 0 0 3px var(--c-primary-soft);
+	outline: none;
+}
+
+.cerneo textarea {
+	resize: vertical;
+	min-height: 110px;
+	font-family: inherit;
+}
+
+.cerneo-hint {
+	display: inline-block;
+	margin-top: 6px;
+	color: var(--c-text-soft);
+	font-size: 12.5px;
+}
+
+.cerneo-hint.is-ok { color: var(--c-success); }
+.cerneo-hint.is-error { color: var(--c-danger); }
+
+.cerneo-check,
+.cerneo-inline-label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: 450;
+	margin-bottom: 8px;
+	color: var(--c-text);
+}
+
+.cerneo-inline-label select {
+	width: auto;
+}
+
+.cerneo-radio {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 10px 12px;
+	border: 1px solid var(--c-border);
+	border-radius: var(--c-radius-sm);
+	margin-bottom: 8px;
+	cursor: pointer;
+}
+
+.cerneo-radio:has(input:checked) {
+	border-color: var(--c-primary);
+	background: var(--c-primary-soft);
+}
+
+.cerneo-radio input {
+	margin-top: 3px;
+}
+
+.cerneo-radio span {
+	display: flex;
+	flex-direction: column;
+}
+
+.cerneo-radio em {
+	font-style: normal;
+	color: var(--c-text-soft);
+	font-size: 12.5px;
+}
+
+.cerneo-save-row {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: 18px;
+}
+
+/* ----------------------------------------------------------------------
+ * Generate card
+ * ------------------------------------------------------------------- */
+
+.cerneo-generate__footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-top: 12px;
+	flex-wrap: wrap;
+}
+
+.cerneo-generate__hints,
+.cerneo-generate__cta {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+/* ----------------------------------------------------------------------
+ * Setup card
+ * ------------------------------------------------------------------- */
+
+.cerneo-setup__steps {
+	list-style: none;
+	margin: 14px 0 20px;
+	padding: 0;
+}
+
+.cerneo-setup__steps li {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 0;
+	font-size: 14px;
+}
+
+.cerneo-setup__steps li.is-done {
+	color: var(--c-text-soft);
+	text-decoration: line-through;
+}
+
+.cerneo-setup__check {
+	display: inline-grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background: var(--c-primary-soft);
+	color: var(--c-primary);
+	font-weight: 650;
+	font-size: 13px;
+	flex-shrink: 0;
+}
+
+.is-done .cerneo-setup__check {
+	background: var(--c-success-soft);
+	color: var(--c-success);
+}
+
+/* ----------------------------------------------------------------------
+ * Jobs / activity
+ * ------------------------------------------------------------------- */
+
+.cerneo-job {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 14px 4px;
+	border-bottom: 1px solid var(--c-border);
+}
+
+.cerneo-job:last-child {
+	border-bottom: none;
+}
+
+.cerneo-job__main {
+	flex: 1;
+	min-width: 0;
+}
+
+.cerneo-job__title {
+	font-weight: 600;
+	margin-bottom: 4px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cerneo-job__meta {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.cerneo-job__cost {
+	color: var(--c-text-soft);
+	font-size: 12.5px;
+}
+
+.cerneo-job__error {
+	margin: 6px 0 0;
+	color: var(--c-danger);
+	font-size: 12.5px;
+}
+
+.cerneo-job__actions {
+	display: flex;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.cerneo-job__actions form {
+	display: inline;
+}
+
+.cerneo-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 10px;
+	border-radius: 999px;
+	font-size: 11.5px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
+.cerneo-badge--waiting { background: var(--c-primary-soft); color: var(--c-primary); }
+.cerneo-badge--running { background: var(--c-primary-soft); color: var(--c-primary); }
+.cerneo-badge--done    { background: var(--c-success-soft); color: var(--c-success); }
+.cerneo-badge--failed  { background: var(--c-danger-soft); color: var(--c-danger); }
+.cerneo-badge--muted   { background: var(--c-border); color: var(--c-text-soft); }
+
+.cerneo-badge--running::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: currentColor;
+	animation: cerneo-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes cerneo-pulse {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.25; }
+}
+
+.cerneo-progress {
+	margin-top: 8px;
+	height: 6px;
+	border-radius: 999px;
+	background: var(--c-border);
+	overflow: hidden;
+}
+
+.cerneo-progress__bar {
+	height: 100%;
+	border-radius: 999px;
+	background: linear-gradient(90deg, #6366f1, #8b5cf6);
+	transition: width 0.6s ease;
+}
+
+/* ----------------------------------------------------------------------
+ * Empty state, notices, misc
+ * ------------------------------------------------------------------- */
+
+.cerneo-empty {
+	text-align: center;
+	padding: 28px 12px;
+	color: var(--c-text-soft);
+}
+
+.cerneo-empty__icon {
+	display: block;
+	font-size: 26px;
+	margin-bottom: 6px;
+	opacity: 0.5;
+}
+
+.cerneo-notice {
+	border-radius: var(--c-radius-sm);
+	padding: 2px 16px;
+	margin: 0 0 16px;
+	border: 1px solid;
+}
+
+.cerneo-notice--success { background: var(--c-success-soft); border-color: #bbf7d0; color: #14532d; }
+.cerneo-notice--warning { background: var(--c-warning-soft); border-color: #fde68a; color: #78350f; }
+.cerneo-notice--error   { background: var(--c-danger-soft); border-color: #fecaca; color: #7f1d1d; }
+
+.cerneo-issues {
+	margin: 0;
+	padding-left: 18px;
+}
+
+.cerneo-issues li {
+	margin-bottom: 6px;
+}
+
+/* ----------------------------------------------------------------------
+ * Automation & Content Calendar
+ * ------------------------------------------------------------------- */
+
+.cerneo .cerneo-input {
+	width: 100%;
+	max-width: 480px;
+	padding: 8px 11px;
+	border: 1px solid var(--c-border);
+	border-radius: var(--c-radius-sm);
+	font-size: 14px;
+	color: var(--c-text);
+	background: var(--c-surface);
+}
+
+.cerneo .cerneo-input:focus {
+	outline: 2px solid var(--c-primary);
+	outline-offset: 1px;
+	border-color: var(--c-primary);
+}
+
+.cerneo .cerneo-input--sm { width: 90px; }
+
+.cerneo-toggle {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	cursor: pointer;
+}
+
+.cerneo-toggle input { margin-top: 3px; }
+.cerneo-toggle span strong { display: block; }
+
+.cerneo-field--inline {
+	display: flex;
+	gap: 18px;
+	flex-wrap: wrap;
+}
+
+.cerneo-field--inline span {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.cerneo-field--inline label {
+	font-size: 12px;
+	color: var(--c-text-soft);
+}
+
+.cerneo-daychip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin: 0 6px 6px 0;
+	padding: 6px 10px;
+	border: 1px solid var(--c-border);
+	border-radius: 20px;
+	font-size: 13px;
+}
+
+.cerneo-actions {
+	display: flex;
+	gap: 10px;
+	margin-top: 8px;
+}
+
+.cerneo-btn--sm {
+	padding: 5px 10px;
+	font-size: 12px;
+}
+
+/* Content calendar table */
+.cerneo-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13.5px;
+}
+
+.cerneo-table th,
+.cerneo-table td {
+	text-align: left;
+	padding: 11px 12px;
+	border-bottom: 1px solid var(--c-border);
+	vertical-align: middle;
+}
+
+.cerneo-table th {
+	font-size: 11px;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--c-text-soft);
+}
+
+.cerneo-table tbody tr:last-child td { border-bottom: none; }
+
+.cerneo-kw {
+	font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+	font-size: 11.5px;
+	color: var(--c-text-soft);
+	margin-top: 3px;
+}
+
+.cerneo-score {
+	display: inline-block;
+	font-weight: 700;
+	font-size: 12px;
+	padding: 3px 8px;
+	border-radius: 6px;
+	background: var(--c-primary-soft);
+	color: var(--c-primary);
+}
+
+/* Status pills */
+.cerneo-pill {
+	display: inline-flex;
+	align-items: center;
+	font-size: 11px;
+	font-weight: 600;
+	padding: 4px 9px;
+	border-radius: 6px;
+	white-space: nowrap;
+}
+
+.cerneo-pill--queued       { background: #f1f3f6; color: #52525b; }
+.cerneo-pill--scheduled    { background: #e6eef7; color: #2b6cb0; }
+.cerneo-pill--generating   { background: var(--c-primary-soft); color: var(--c-primary); }
+.cerneo-pill--published    { background: var(--c-success-soft); color: var(--c-success); }
+.cerneo-pill--needs_review { background: var(--c-warning-soft); color: var(--c-warning); }
+.cerneo-pill--failed       { background: var(--c-danger-soft); color: var(--c-danger); }
+.cerneo-pill--skipped      { background: #f1f3f6; color: #a1a1aa; }
+
+@media (prefers-reduced-motion: reduce) {
+	.cerneo *,
+	.cerneo *::before,
+	.cerneo *::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+}

@@ -1,0 +1,35 @@
+# Dependencies
+/vendor/
+/node_modules/
+
+# Build artifacts
+/build/
+/dist/
+*.zip
+
+# Composer
+composer.lock
+
+# PHP tooling caches
+.phpunit.result.cache
+.phpunit.cache/
+.phpcs.cache
+.php-cs-fixer.cache
+
+# Test coverage
+/coverage/
+/tests/coverage/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.sublime-*
+
+# Local env overrides
+/.env
+/.env.local
+phpcs.xml
+phpstan.neon
+phpunit.xml
