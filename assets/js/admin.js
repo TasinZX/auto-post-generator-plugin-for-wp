@@ -8,27 +8,6 @@
 	var cfg = window.CerneoAdmin || {};
 	var i18n = cfg.i18n || {};
 
-	// Publish Now: reveal the "working" hint and lock the button so a long
-	// synchronous generation isn't double-submitted.
-	( function initPublishNow() {
-		var btn = document.getElementById( 'cerneo-publish-now-btn' );
-		if ( ! btn ) {
-			return;
-		}
-		var form = btn.closest( 'form' );
-		if ( ! form ) {
-			return;
-		}
-		form.addEventListener( 'submit', function () {
-			btn.disabled = true;
-			btn.textContent = i18n.generating || 'Generating…';
-			var wait = form.querySelector( '.cerneo-publish-now__wait' );
-			if ( wait ) {
-				wait.hidden = false;
-			}
-		} );
-	}() );
-
 	function post( action, data ) {
 		var body = new FormData();
 		body.append( 'action', action );
@@ -61,6 +40,228 @@
 			el.addEventListener( 'click', handler );
 		}
 	}
+
+	function esc( value ) {
+		var d = document.createElement( 'div' );
+		d.textContent = value == null ? '' : String( value );
+		return d.innerHTML;
+	}
+
+	/* --------------------------------------------------------------------
+	 * Publish Now — live, step-by-step generation over AJAX (no reload)
+	 * ----------------------------------------------------------------- */
+
+	( function initPublishNow() {
+		var form = document.getElementById( 'cerneo-publish-now-form' );
+		if ( ! form ) {
+			return;
+		}
+
+		var btn = document.getElementById( 'cerneo-publish-now-btn' );
+		var topicInput = document.getElementById( 'cerneo-topic-now' );
+		var progress = document.getElementById( 'cerneo-progress' );
+		var stepsEl = document.getElementById( 'cerneo-steps' );
+		var fill = document.getElementById( 'cerneo-progress-fill' );
+		var resultEl = document.getElementById( 'cerneo-result' );
+		var btnLabel = btn ? btn.textContent : '';
+		var running = false;
+
+		form.addEventListener( 'submit', function ( e ) {
+			// Progressive enhancement: with JS we run it live instead of reloading.
+			e.preventDefault();
+			if ( running ) {
+				return;
+			}
+			var topic = ( topicInput.value || '' ).trim();
+			if ( ! topic ) {
+				topicInput.focus();
+				return;
+			}
+			var mode = 'publish';
+			var checked = form.querySelector( 'input[name="cerneo_now_mode"]:checked' );
+			if ( checked ) {
+				mode = checked.value;
+			}
+			start( topic, mode );
+		} );
+
+		function start( topic, mode ) {
+			running = true;
+			if ( btn ) {
+				btn.disabled = true;
+				btn.textContent = i18n.generating || 'Generating…';
+			}
+			resultEl.hidden = true;
+			resultEl.innerHTML = '';
+			resultEl.className = 'cerneo-result';
+			progress.hidden = false;
+			stepsEl.innerHTML = '';
+			fill.style.width = '0%';
+
+			post( 'cerneo_publish_now_start', { topic: topic, mode: mode } ).then( function ( res ) {
+				if ( ! res || ! res.success ) {
+					return fail( ( res && res.data && res.data.message ) || ( i18n.error || 'Error' ), '' );
+				}
+				renderSteps( res.data.steps );
+				if ( res.data.steps[ 0 ] ) {
+					setState( res.data.steps[ 0 ].key, 'active' );
+				}
+				loop( res.data.job_id, res.data.steps );
+			} ).catch( function () {
+				fail( i18n.error || 'Something went wrong. Please try again.', '' );
+			} );
+		}
+
+		function loop( jobId, steps ) {
+			post( 'cerneo_publish_now_step', { job_id: jobId } ).then( function ( res ) {
+				if ( ! res || ! res.success ) {
+					var data = ( res && res.data ) || {};
+					if ( data.statuses ) {
+						applyStatuses( data.statuses );
+					}
+					return fail( data.message || ( i18n.error || 'Error' ), stepLabel( steps, data.stage ) );
+				}
+				var d = res.data;
+				applyStatuses( d.statuses );
+				updateBar( d.statuses, steps.length );
+				if ( d.done ) {
+					return succeed( d.result );
+				}
+				var next = nextPending( d.statuses, steps );
+				if ( next ) {
+					setState( next, 'active' );
+				}
+				loop( jobId, steps );
+			} ).catch( function () {
+				fail( i18n.error || 'Something went wrong. Please try again.', '' );
+			} );
+		}
+
+		function renderSteps( steps ) {
+			stepsEl.innerHTML = '';
+			( steps || [] ).forEach( function ( s ) {
+				var li = document.createElement( 'li' );
+				li.className = 'cerneo-step is-pending';
+				li.setAttribute( 'data-key', s.key );
+				li.innerHTML = '<span class="cerneo-step__icon" aria-hidden="true"></span><span class="cerneo-step__label"></span>';
+				li.querySelector( '.cerneo-step__label' ).textContent = s.label;
+				stepsEl.appendChild( li );
+			} );
+		}
+
+		function setState( key, state ) {
+			var el = stepsEl.querySelector( '[data-key="' + key + '"]' );
+			if ( ! el ) {
+				return;
+			}
+			el.classList.remove( 'is-pending', 'is-active', 'is-done', 'is-failed' );
+			el.classList.add( 'is-' + state );
+		}
+
+		function applyStatuses( statuses ) {
+			Object.keys( statuses || {} ).forEach( function ( key ) {
+				var st = statuses[ key ];
+				if ( 'completed' === st ) {
+					setState( key, 'done' );
+				} else if ( 'failed' === st ) {
+					setState( key, 'failed' );
+				} else if ( 'running' === st ) {
+					setState( key, 'active' );
+				}
+			} );
+		}
+
+		function nextPending( statuses, steps ) {
+			for ( var i = 0; i < steps.length; i++ ) {
+				if ( 'completed' !== statuses[ steps[ i ].key ] ) {
+					return steps[ i ].key;
+				}
+			}
+			return null;
+		}
+
+		function updateBar( statuses, total ) {
+			var done = 0;
+			Object.keys( statuses || {} ).forEach( function ( k ) {
+				if ( 'completed' === statuses[ k ] ) {
+					done++;
+				}
+			} );
+			fill.style.width = ( total ? Math.round( ( done / total ) * 100 ) : 0 ) + '%';
+		}
+
+		function stepLabel( steps, key ) {
+			if ( ! key ) {
+				return '';
+			}
+			for ( var i = 0; i < steps.length; i++ ) {
+				if ( steps[ i ].key === key ) {
+					return steps[ i ].label;
+				}
+			}
+			return '';
+		}
+
+		function succeed( result ) {
+			running = false;
+			resetBtn();
+			fill.style.width = '100%';
+			result = result || {};
+
+			var heading = result.published
+				? ( i18n.published || 'Post published successfully!' )
+				: ( i18n.draftSaved || 'Draft saved successfully!' );
+
+			var rows = '';
+			rows += '<div class="cerneo-result__row"><span>' + esc( i18n.titleLabel || 'Title' ) + '</span><strong>' + esc( result.title ) + '</strong></div>';
+			if ( result.when ) {
+				rows += '<div class="cerneo-result__row"><span>' + esc( i18n.timeLabel || 'Time' ) + '</span><strong>' + esc( result.when ) + '</strong></div>';
+			}
+			if ( result.seo_score ) {
+				rows += '<div class="cerneo-result__row"><span>' + esc( i18n.seoLabel || 'SEO score' ) + '</span><strong>' + esc( result.seo_score ) + '/100</strong></div>';
+			}
+
+			var actions = '';
+			if ( result.published && result.view_url ) {
+				actions += '<a class="cerneo-btn cerneo-btn--primary" target="_blank" rel="noopener" href="' + esc( result.view_url ) + '">' + esc( i18n.viewPost || 'View Post' ) + '</a>';
+			}
+			if ( result.edit_url ) {
+				actions += '<a class="cerneo-btn cerneo-btn--ghost" href="' + esc( result.edit_url ) + '">' + esc( i18n.editPost || 'Edit Post' ) + '</a>';
+			}
+
+			resultEl.className = 'cerneo-result cerneo-result--ok';
+			resultEl.innerHTML =
+				'<div class="cerneo-result__icon" aria-hidden="true">✓</div>' +
+				'<div class="cerneo-result__body">' +
+					'<div class="cerneo-result__head">' + esc( heading ) + '</div>' +
+					'<div class="cerneo-result__rows">' + rows + '</div>' +
+					'<div class="cerneo-result__actions">' + actions + '</div>' +
+				'</div>';
+			resultEl.hidden = false;
+		}
+
+		function fail( message, stageLabel ) {
+			running = false;
+			resetBtn();
+			var where = stageLabel ? ( '<div class="cerneo-result__row"><span>' + esc( i18n.failedAt || 'Failed at' ) + '</span><strong>' + esc( stageLabel ) + '</strong></div>' ) : '';
+			resultEl.className = 'cerneo-result cerneo-result--error';
+			resultEl.innerHTML =
+				'<div class="cerneo-result__icon" aria-hidden="true">!</div>' +
+				'<div class="cerneo-result__body">' +
+					'<div class="cerneo-result__head">' + esc( i18n.failedHead || 'Generation failed' ) + '</div>' +
+					where +
+					'<div class="cerneo-result__msg">' + esc( message ) + '</div>' +
+				'</div>';
+			resultEl.hidden = false;
+		}
+
+		function resetBtn() {
+			if ( btn ) {
+				btn.disabled = false;
+				btn.textContent = btnLabel;
+			}
+		}
+	}() );
 
 	/* --------------------------------------------------------------------
 	 * Live activity polling

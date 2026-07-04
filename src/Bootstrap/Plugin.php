@@ -505,6 +505,9 @@ final class Plugin {
 				},
 				$c->get( 'model_registry' ),
 				$c->get( 'job_repository' ),
+				$c->get( 'job_service' ),
+				$c->get( 'pipeline_runner' ),
+				$c->get( 'step_repository' ),
 			)
 		);
 	}

@@ -55,6 +55,15 @@ final class Assets {
 					'generating'    => __( 'Generating…', 'cerneo-ai-publisher' ),
 					'modelsUpdated' => __( 'Model list updated.', 'cerneo-ai-publisher' ),
 					'error'         => __( 'Request failed. Please try again.', 'cerneo-ai-publisher' ),
+					'published'     => __( 'Post published successfully!', 'cerneo-ai-publisher' ),
+					'draftSaved'    => __( 'Draft saved successfully!', 'cerneo-ai-publisher' ),
+					'failedHead'    => __( 'Generation failed', 'cerneo-ai-publisher' ),
+					'failedAt'      => __( 'Failed at', 'cerneo-ai-publisher' ),
+					'titleLabel'    => __( 'Title', 'cerneo-ai-publisher' ),
+					'timeLabel'     => __( 'Time', 'cerneo-ai-publisher' ),
+					'seoLabel'      => __( 'SEO score', 'cerneo-ai-publisher' ),
+					'viewPost'      => __( 'View Post', 'cerneo-ai-publisher' ),
+					'editPost'      => __( 'Edit Post', 'cerneo-ai-publisher' ),
 				),
 			)
 		);

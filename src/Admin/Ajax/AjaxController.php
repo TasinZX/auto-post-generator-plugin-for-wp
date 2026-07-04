@@ -12,11 +12,16 @@ namespace Cerneo\Admin\Ajax;
 use Cerneo\Admin\Assets;
 use Cerneo\Admin\JobsRenderer;
 use Cerneo\Data\JobRepository;
+use Cerneo\Data\StepStore;
+use Cerneo\Domain\PipelineStage;
+use Cerneo\Domain\StepStatus;
+use Cerneo\Pipeline\JobRunner;
 use Cerneo\Provider\Dto\CompletionRequest;
 use Cerneo\Provider\Dto\CompletionResponse;
 use Cerneo\Provider\Dto\ModelInfo;
 use Cerneo\Provider\ModelRegistry;
 use Cerneo\Provider\ProviderClient;
+use Cerneo\Queue\JobService;
 use Cerneo\Settings\Settings;
 use Cerneo\Support\Result;
 
@@ -38,7 +43,167 @@ final class AjaxController {
 		private readonly \Closure $provider_factory,
 		private readonly ModelRegistry $registry,
 		private readonly JobRepository $jobs,
+		private readonly JobService $job_service,
+		private readonly JobRunner $runner,
+		private readonly StepStore $steps,
 	) {}
+
+	/**
+	 * The ordered, human-friendly steps shown in the Publish Now progress UI.
+	 * Each maps to a real pipeline stage so the progress is honest, not faked.
+	 *
+	 * @return array<int, array{key: string, label: string}>
+	 */
+	private function progress_steps(): array {
+		$labels = array(
+			PipelineStage::Plan->value     => __( 'Researching & planning (title, keywords, outline)', 'cerneo-ai-publisher' ),
+			PipelineStage::Draft->value    => __( 'Writing the article', 'cerneo-ai-publisher' ),
+			PipelineStage::Assemble->value => __( 'Optimizing SEO, links & structure', 'cerneo-ai-publisher' ),
+			PipelineStage::Images->value   => __( 'Generating images', 'cerneo-ai-publisher' ),
+			PipelineStage::Publish->value  => __( 'Creating & publishing the post', 'cerneo-ai-publisher' ),
+		);
+
+		$steps = array();
+		foreach ( PipelineStage::ordered() as $stage ) {
+			$steps[] = array(
+				'key'   => $stage->value,
+				'label' => $labels[ $stage->value ] ?? $stage->label(),
+			);
+		}
+		return $steps;
+	}
+
+	/**
+	 * Start a Publish Now run: validate, create the job (forced so a topic can be
+	 * retested), and return the job id plus the step list — without running any
+	 * stage yet. The browser then drives the pipeline one stage at a time.
+	 */
+	public function publish_now_start(): void {
+		$this->verify();
+
+		$topic = isset( $_POST['topic'] ) ? sanitize_text_field( wp_unslash( $_POST['topic'] ) ) : '';
+		if ( '' === trim( $topic ) ) {
+			wp_send_json_error( array( 'message' => __( 'Enter a topic to generate.', 'cerneo-ai-publisher' ) ) );
+		}
+
+		$mode = isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : 'publish';
+		$mode = 'draft' === $mode ? 'draft' : 'publish';
+
+		$prepared = $this->job_service->prepare( $topic, $mode, true );
+		if ( $prepared->is_failure() ) {
+			wp_send_json_error(
+				array( 'message' => $prepared->error()?->message ?? __( 'Could not start generation.', 'cerneo-ai-publisher' ) )
+			);
+		}
+
+		$job = $prepared->value();
+
+		wp_send_json_success(
+			array(
+				'job_id' => $job->id,
+				'steps'  => $this->progress_steps(),
+			)
+		);
+	}
+
+	/**
+	 * Advance a Publish Now job by exactly one stage and report progress. The
+	 * browser calls this repeatedly until the response says the run is done (or a
+	 * stage fails), so each request stays short and no page reload is needed.
+	 */
+	public function publish_now_step(): void {
+		$this->verify();
+
+		$job_id = isset( $_POST['job_id'] ) ? absint( wp_unslash( $_POST['job_id'] ) ) : 0;
+		if ( 0 === $job_id || null === $this->jobs->find( $job_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'That generation job could not be found.', 'cerneo-ai-publisher' ) ) );
+		}
+
+		// A single stage can involve several model calls (writing) or an image
+		// generation; give the request room rather than risk a mid-stage timeout.
+		if ( function_exists( 'set_time_limit' ) ) {
+			set_time_limit( 0 );
+		}
+		wp_raise_memory_limit( 'admin' );
+
+		$result   = $this->runner->advance_one( $job_id );
+		$statuses = $this->status_map( $job_id );
+
+		if ( $result->is_failure() ) {
+			wp_send_json_error(
+				array(
+					'message'  => $result->error()?->message ?? __( 'Generation failed.', 'cerneo-ai-publisher' ),
+					'stage'    => $this->failed_stage( $statuses ),
+					'statuses' => $statuses,
+				)
+			);
+		}
+
+		$done = ( true === $result->value() );
+
+		$payload = array(
+			'done'     => $done,
+			'statuses' => $statuses,
+		);
+
+		if ( $done ) {
+			$fresh   = $this->jobs->find( $job_id );
+			$post_id = $fresh?->post_id ?? 0;
+
+			if ( null === $post_id || 0 === $post_id ) {
+				wp_send_json_error(
+					array(
+						'message'  => __( 'The article finished but no post was created. Check the Activity log.', 'cerneo-ai-publisher' ),
+						'statuses' => $statuses,
+					)
+				);
+			}
+
+			$status = (string) get_post_status( $post_id );
+			$payload['result'] = array(
+				'post_id'   => $post_id,
+				'title'     => get_the_title( $post_id ),
+				'status'    => $status,
+				'published' => 'publish' === $status,
+				'when'      => get_the_date( '', $post_id ) . ' ' . get_the_time( '', $post_id ),
+				'edit_url'  => (string) get_edit_post_link( $post_id, 'raw' ),
+				'view_url'  => (string) get_permalink( $post_id ),
+				'seo_score' => (int) get_post_meta( $post_id, '_cerneo_seo_score', true ),
+			);
+		}
+
+		wp_send_json_success( $payload );
+	}
+
+	/**
+	 * Current status of every pipeline stage for a job, as plain strings.
+	 *
+	 * @return array<string, string> Stage value => status value.
+	 */
+	private function status_map( int $job_id ): array {
+		$out = array();
+		foreach ( PipelineStage::ordered() as $stage ) {
+			$out[ $stage->value ] = StepStatus::Pending->value;
+		}
+		foreach ( $this->steps->statuses_for( $job_id ) as $stage => $status ) {
+			$out[ $stage ] = $status->value;
+		}
+		return $out;
+	}
+
+	/**
+	 * The first stage recorded as failed, or '' if none.
+	 *
+	 * @param array<string, string> $statuses Stage => status.
+	 */
+	private function failed_stage( array $statuses ): string {
+		foreach ( $statuses as $stage => $status ) {
+			if ( StepStatus::Failed->value === $status ) {
+				return $stage;
+			}
+		}
+		return '';
+	}
 
 	/**
 	 * A provider client built with the key as stored right now.

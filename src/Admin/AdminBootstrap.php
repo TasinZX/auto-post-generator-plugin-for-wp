@@ -42,6 +42,8 @@ final class AdminBootstrap {
 		'refresh_models',
 		'suggest_topics',
 		'jobs_status',
+		'publish_now_start',
+		'publish_now_step',
 	);
 
 	public function __construct(

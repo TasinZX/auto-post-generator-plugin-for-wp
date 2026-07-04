@@ -143,16 +143,19 @@ final class HomePage extends AbstractPage {
 	}
 
 	/**
-	 * Publish Now: generate and publish a single article synchronously so the
-	 * operator can see real output immediately, before trusting automation.
+	 * Publish Now: generate and publish a single article with live, step-by-step
+	 * progress driven over AJAX (no page reload). The form still posts as a no-JS
+	 * fallback, but the script intercepts it and runs the pipeline one stage at a
+	 * time, painting each step as it completes.
 	 */
 	private function publish_now_card(): void {
 		$estimate = $this->estimate_text();
 		?>
-		<div class="cerneo-card cerneo-publish-now">
+		<div class="cerneo-card cerneo-publish-now" id="cerneo-publish-now">
 			<h2><?php esc_html_e( '⚡ Publish Now', 'cerneo-ai-publisher' ); ?></h2>
-			<p class="cerneo-hint"><?php esc_html_e( 'Generate one complete article — content, images, SEO, internal links — and see it instantly. The best way to test quality before turning on automation.', 'cerneo-ai-publisher' ); ?></p>
-			<form method="post" action="<?php echo esc_url( $this->post_url( 'cerneo_publish_now' ) ); ?>">
+			<p class="cerneo-hint"><?php esc_html_e( 'Generate one complete article — content, images, SEO, internal links — and watch it happen live. The best way to test quality before turning on automation.', 'cerneo-ai-publisher' ); ?></p>
+
+			<form method="post" action="<?php echo esc_url( $this->post_url( 'cerneo_publish_now' ) ); ?>" id="cerneo-publish-now-form" data-nojs-fallback="1">
 				<?php wp_nonce_field( 'cerneo_publish_now' ); ?>
 				<p class="cerneo-field">
 					<label class="screen-reader-text" for="cerneo-topic-now"><?php esc_html_e( 'Article topic', 'cerneo-ai-publisher' ); ?></label>
@@ -173,10 +176,16 @@ final class HomePage extends AbstractPage {
 						</button>
 					</div>
 				</div>
-				<p class="cerneo-hint cerneo-publish-now__wait" hidden>
-					<?php esc_html_e( 'Working… writing the article and creating images. This can take up to a minute — please keep this tab open.', 'cerneo-ai-publisher' ); ?>
-				</p>
 			</form>
+
+			<!-- Live progress (revealed by JS during a run). -->
+			<div class="cerneo-progress" id="cerneo-progress" hidden>
+				<div class="cerneo-progress__bar"><span id="cerneo-progress-fill"></span></div>
+				<ul class="cerneo-steps" id="cerneo-steps"></ul>
+			</div>
+
+			<!-- Result card (success or error, filled by JS). -->
+			<div class="cerneo-result" id="cerneo-result" hidden></div>
 		</div>
 		<?php
 	}
