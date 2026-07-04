@@ -8,6 +8,27 @@
 	var cfg = window.CerneoAdmin || {};
 	var i18n = cfg.i18n || {};
 
+	// Publish Now: reveal the "working" hint and lock the button so a long
+	// synchronous generation isn't double-submitted.
+	( function initPublishNow() {
+		var btn = document.getElementById( 'cerneo-publish-now-btn' );
+		if ( ! btn ) {
+			return;
+		}
+		var form = btn.closest( 'form' );
+		if ( ! form ) {
+			return;
+		}
+		form.addEventListener( 'submit', function () {
+			btn.disabled = true;
+			btn.textContent = i18n.generating || 'Generating…';
+			var wait = form.querySelector( '.cerneo-publish-now__wait' );
+			if ( wait ) {
+				wait.hidden = false;
+			}
+		} );
+	}() );
+
 	function post( action, data ) {
 		var body = new FormData();
 		body.append( 'action', action );

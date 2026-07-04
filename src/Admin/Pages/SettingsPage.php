@@ -193,6 +193,18 @@ final class SettingsPage extends AbstractPage {
 						<?php esc_html_e( 'Add an FAQ section (with FAQ schema for search engines)', 'cerneo-ai-publisher' ); ?>
 					</label>
 				</div>
+				<div class="cerneo-field">
+					<label class="cerneo-check" for="cerneo-include-toc">
+						<input type="checkbox" id="cerneo-include-toc" name="cerneo_include_toc" value="1" <?php checked( (bool) $this->settings->get( 'content.include_toc', true ) ); ?> />
+						<?php esc_html_e( 'Add a table of contents with jump links', 'cerneo-ai-publisher' ); ?>
+					</label>
+				</div>
+				<div class="cerneo-field">
+					<label class="cerneo-check" for="cerneo-internal-linking">
+						<input type="checkbox" id="cerneo-internal-linking" name="cerneo_internal_linking" value="1" <?php checked( (bool) $this->settings->get( 'linking.internal_enabled', true ) ); ?> />
+						<?php esc_html_e( 'Automatically add internal links to your existing posts', 'cerneo-ai-publisher' ); ?>
+					</label>
+				</div>
 			</div>
 		</div>
 		<?php
@@ -232,6 +244,14 @@ final class SettingsPage extends AbstractPage {
 						)
 					);
 					?>
+				</div>
+				<div class="cerneo-field">
+					<label for="cerneo-tags"><?php esc_html_e( 'Tags added to every post', 'cerneo-ai-publisher' ); ?></label>
+					<?php $tags = (array) $this->settings->get( 'publishing.tags', array() ); ?>
+					<input type="text" id="cerneo-tags" name="cerneo_tags"
+						value="<?php echo esc_attr( implode( ', ', array_map( 'strval', $tags ) ) ); ?>"
+						placeholder="<?php esc_attr_e( 'e.g. guides, how-to', 'cerneo-ai-publisher' ); ?>" />
+					<span class="cerneo-field__hint"><?php esc_html_e( 'Comma-separated. Leave blank for none.', 'cerneo-ai-publisher' ); ?></span>
 				</div>
 			</div>
 		</div>

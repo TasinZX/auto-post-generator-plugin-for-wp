@@ -25,4 +25,12 @@ interface JobRunner {
 	 *                      stages remain, or a typed failure.
 	 */
 	public function advance_one( int $job_id ): Result;
+
+	/**
+	 * Run every remaining stage synchronously until the job completes or a stage
+	 * fails. Used by the "Publish Now" flow to produce a post in a single request.
+	 *
+	 * @return Result<bool> Success(true) on completion, or the failing Result.
+	 */
+	public function run( int $job_id ): Result;
 }

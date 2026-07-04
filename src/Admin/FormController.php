@@ -13,6 +13,7 @@ use Cerneo\Data\JobRepository;
 use Cerneo\Data\TopicRepository;
 use Cerneo\Domain\JobStatus;
 use Cerneo\Domain\TopicState;
+use Cerneo\Pipeline\JobRunner;
 use Cerneo\Queue\CircuitBreaker;
 use Cerneo\Queue\JobQueue;
 use Cerneo\Queue\JobService;
@@ -35,6 +36,7 @@ final class FormController {
 		private readonly CircuitBreaker $breaker,
 		private readonly TopicRepository $topics,
 		private readonly TopicPlanner $planner,
+		private readonly JobRunner $runner,
 	) {}
 
 	/**
@@ -61,6 +63,10 @@ final class FormController {
 		$this->settings->set( 'content.tone', sanitize_key( $this->post_text( 'cerneo_tone', 'professional' ) ) );
 		$this->settings->set( 'content.target_words', $this->clamp_int( 'cerneo_target_words', 1500, 300, 5000 ) );
 		$this->settings->set( 'content.include_faq', isset( $_POST['cerneo_include_faq'] ) );
+		$this->settings->set( 'content.include_toc', isset( $_POST['cerneo_include_toc'] ) );
+
+		// Linking.
+		$this->settings->set( 'linking.internal_enabled', isset( $_POST['cerneo_internal_linking'] ) );
 
 		// Images.
 		$this->settings->set( 'images.featured', isset( $_POST['cerneo_featured_image'] ) );
@@ -70,6 +76,7 @@ final class FormController {
 		$mode = $this->post_text( 'cerneo_publish_mode', 'publish' );
 		$this->settings->set( 'publishing.mode', 'draft' === $mode ? 'draft' : 'publish' );
 		$this->settings->set( 'publishing.category_id', isset( $_POST['cerneo_category_id'] ) ? absint( wp_unslash( $_POST['cerneo_category_id'] ) ) : 0 );
+		$this->settings->set( 'publishing.tags', $this->csv_list( 'cerneo_tags' ) );
 
 		// Budget & advanced.
 		$cap = isset( $_POST['cerneo_monthly_cap'] ) ? Sanitizer::float( wp_unslash( $_POST['cerneo_monthly_cap'] ), 0.0 ) : 0.0;
@@ -127,6 +134,63 @@ final class FormController {
 	}
 
 	/**
+	 * Publish Now: generate one article synchronously (plan → draft → assemble →
+	 * images → publish) in this request and jump straight to the finished post.
+	 * This is the fast way to see real output and quality without waiting for the
+	 * background schedule. It forces a fresh job so the same topic can be retested.
+	 */
+	public function publish_now(): void {
+		check_admin_referer( 'cerneo_publish_now' );
+		$this->require_cap();
+
+		$topic = $this->post_text( 'cerneo_topic_now' );
+		if ( '' === trim( $topic ) ) {
+			$this->redirect( 'cerneo', 'nothing', 'warning' );
+		}
+
+		$mode = $this->post_text( 'cerneo_now_mode', 'publish' );
+		$mode = 'draft' === $mode ? 'draft' : 'publish';
+
+		$prepared = $this->jobs_service->prepare( $topic, $mode, true );
+		if ( $prepared->is_failure() ) {
+			$this->store_error( $prepared->error()?->message ?? '' );
+			$code = 'budget' === ( $prepared->error()?->code ?? '' ) ? 'budget_exceeded' : 'generation_failed';
+			$this->redirect( 'cerneo', $code, 'error' );
+		}
+
+		$job = $prepared->value();
+
+		// A full article is several model calls plus images; give it room to run.
+		if ( function_exists( 'set_time_limit' ) ) {
+			set_time_limit( 0 );
+		}
+		wp_raise_memory_limit( 'admin' );
+
+		$run = $this->runner->run( $job->id );
+		if ( $run->is_failure() ) {
+			$this->store_error( $run->error()?->message ?? '' );
+			$this->redirect( 'cerneo', 'generation_failed', 'error', array( 'cerneo_job' => $job->id ) );
+		}
+
+		$fresh   = $this->jobs->find( $job->id );
+		$post_id = $fresh?->post_id ?? 0;
+
+		if ( null === $post_id || 0 === $post_id ) {
+			$this->redirect( 'cerneo', 'generation_failed', 'error', array( 'cerneo_job' => $job->id ) );
+		}
+
+		$this->redirect(
+			'cerneo',
+			'published_now',
+			'success',
+			array(
+				'cerneo_post'   => $post_id,
+				'cerneo_status' => (string) get_post_status( $post_id ),
+			)
+		);
+	}
+
+	/**
 	 * Retry or cancel a job (also resumes a paused queue on retry).
 	 */
 	public function job_action(): void {
@@ -168,9 +232,6 @@ final class FormController {
 
 		$this->settings->set( 'automation.enabled', isset( $_POST['cerneo_auto_enabled'] ) );
 		$this->settings->set( 'automation.niche', $this->post_text( 'cerneo_niche' ) );
-
-		$cadence = $this->post_text( 'cerneo_cadence', 'weekly' );
-		$this->settings->set( 'automation.cadence', in_array( $cadence, array( 'daily', 'weekly', 'monthly' ), true ) ? $cadence : 'weekly' );
 
 		$mode = $this->post_text( 'cerneo_auto_mode', 'draft' );
 		$this->settings->set( 'automation.mode', 'publish' === $mode ? 'publish' : 'draft' );
@@ -267,6 +328,17 @@ final class FormController {
 	}
 
 	/**
+	 * Stash the last error detail for the current user so the destination page can
+	 * show a specific reason (kept short-lived; cleared once read).
+	 */
+	private function store_error( string $message ): void {
+		if ( '' === trim( $message ) ) {
+			return;
+		}
+		set_transient( 'cerneo_last_error_' . get_current_user_id(), $message, 120 );
+	}
+
+	/**
 	 * Read a sanitized text field from the POST body.
 	 */
 	private function post_text( string $field, string $default = '' ): string {
@@ -274,6 +346,26 @@ final class FormController {
 			return $default;
 		}
 		return sanitize_text_field( wp_unslash( $_POST[ $field ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	}
+
+	/**
+	 * Read a comma-separated text field as a clean list of non-empty values.
+	 *
+	 * @return array<int, string>
+	 */
+	private function csv_list( string $field ): array {
+		$raw = $this->post_text( $field );
+		if ( '' === trim( $raw ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( explode( ',', $raw ) as $part ) {
+			$clean = trim( $part );
+			if ( '' !== $clean ) {
+				$out[] = $clean;
+			}
+		}
+		return array_values( array_unique( $out ) );
 	}
 
 	/**

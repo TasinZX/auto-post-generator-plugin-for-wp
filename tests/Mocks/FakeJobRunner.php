@@ -44,4 +44,12 @@ final class FakeJobRunner implements JobRunner {
 		$this->calls[] = $job_id;
 		return array() !== $this->queue ? array_shift( $this->queue ) : Result::success( true );
 	}
+
+	/**
+	 * @return Result<bool>
+	 */
+	public function run( int $job_id ): Result {
+		$this->calls[] = $job_id;
+		return array() !== $this->queue ? array_shift( $this->queue ) : Result::success( true );
+	}
 }

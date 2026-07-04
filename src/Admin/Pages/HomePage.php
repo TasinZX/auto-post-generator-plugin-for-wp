@@ -58,6 +58,7 @@ final class HomePage extends AbstractPage {
 		}
 
 		$this->stats_row();
+		$this->publish_now_card();
 		$this->generate_card();
 		$this->activity();
 
@@ -141,12 +142,52 @@ final class HomePage extends AbstractPage {
 		<?php
 	}
 
+	/**
+	 * Publish Now: generate and publish a single article synchronously so the
+	 * operator can see real output immediately, before trusting automation.
+	 */
+	private function publish_now_card(): void {
+		$estimate = $this->estimate_text();
+		?>
+		<div class="cerneo-card cerneo-publish-now">
+			<h2><?php esc_html_e( '⚡ Publish Now', 'cerneo-ai-publisher' ); ?></h2>
+			<p class="cerneo-hint"><?php esc_html_e( 'Generate one complete article — content, images, SEO, internal links — and see it instantly. The best way to test quality before turning on automation.', 'cerneo-ai-publisher' ); ?></p>
+			<form method="post" action="<?php echo esc_url( $this->post_url( 'cerneo_publish_now' ) ); ?>">
+				<?php wp_nonce_field( 'cerneo_publish_now' ); ?>
+				<p class="cerneo-field">
+					<label class="screen-reader-text" for="cerneo-topic-now"><?php esc_html_e( 'Article topic', 'cerneo-ai-publisher' ); ?></label>
+					<input type="text" id="cerneo-topic-now" name="cerneo_topic_now" class="cerneo-input"
+						placeholder="<?php esc_attr_e( 'e.g. how to descale an espresso machine safely', 'cerneo-ai-publisher' ); ?>" required />
+				</p>
+				<div class="cerneo-generate__footer">
+					<fieldset class="cerneo-inline-radios">
+						<label><input type="radio" name="cerneo_now_mode" value="publish" checked /> <?php esc_html_e( 'Publish live', 'cerneo-ai-publisher' ); ?></label>
+						<label><input type="radio" name="cerneo_now_mode" value="draft" /> <?php esc_html_e( 'Save as draft', 'cerneo-ai-publisher' ); ?></label>
+					</fieldset>
+					<div class="cerneo-generate__cta">
+						<?php if ( '' !== $estimate ) : ?>
+							<span class="cerneo-hint"><?php echo esc_html( $estimate ); ?></span>
+						<?php endif; ?>
+						<button type="submit" class="cerneo-btn cerneo-btn--primary" id="cerneo-publish-now-btn">
+							<?php esc_html_e( 'Generate & Publish Now', 'cerneo-ai-publisher' ); ?>
+						</button>
+					</div>
+				</div>
+				<p class="cerneo-hint cerneo-publish-now__wait" hidden>
+					<?php esc_html_e( 'Working… writing the article and creating images. This can take up to a minute — please keep this tab open.', 'cerneo-ai-publisher' ); ?>
+				</p>
+			</form>
+		</div>
+		<?php
+	}
+
 	private function generate_card(): void {
 		$estimate = $this->estimate_text();
 		$mode     = (string) $this->settings->get( 'publishing.mode', 'publish' );
 		?>
 		<div class="cerneo-card cerneo-generate">
-			<h2><?php esc_html_e( 'Create articles', 'cerneo-ai-publisher' ); ?></h2>
+			<h2><?php esc_html_e( 'Queue more articles', 'cerneo-ai-publisher' ); ?></h2>
+			<p class="cerneo-hint"><?php esc_html_e( 'Add one topic per line to generate them in the background on your schedule.', 'cerneo-ai-publisher' ); ?></p>
 			<form method="post" action="<?php echo esc_url( $this->post_url( 'cerneo_generate' ) ); ?>">
 				<?php wp_nonce_field( 'cerneo_generate' ); ?>
 

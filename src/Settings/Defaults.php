@@ -54,7 +54,6 @@ final class Defaults {
 			'automation' => array(
 				'enabled'      => false,
 				'niche'        => '',
-				'cadence'      => 'weekly',
 				'per_day'      => 1,
 				'per_week'     => 3,
 				'per_month'    => 12,

@@ -52,6 +52,7 @@ final class Assets {
 					'refreshing'    => __( 'Refreshing…', 'cerneo-ai-publisher' ),
 					'suggesting'    => __( 'Thinking…', 'cerneo-ai-publisher' ),
 					'suggested'     => __( 'Added topics:', 'cerneo-ai-publisher' ),
+					'generating'    => __( 'Generating…', 'cerneo-ai-publisher' ),
 					'modelsUpdated' => __( 'Model list updated.', 'cerneo-ai-publisher' ),
 					'error'         => __( 'Request failed. Please try again.', 'cerneo-ai-publisher' ),
 				),

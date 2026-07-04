@@ -26,6 +26,7 @@ final class AdminBootstrap {
 	private const FORM_ACTIONS = array(
 		'save_settings',
 		'generate',
+		'publish_now',
 		'job_action',
 		'save_automation',
 		'topic_action',

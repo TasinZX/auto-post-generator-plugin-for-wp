@@ -51,13 +51,16 @@ final class JobService {
 	}
 
 	/**
-	 * De-dupe, budget-check, create, and enqueue a job for a keyword/topic.
+	 * Validate, de-dupe, budget-check, and create a job — without enqueuing it.
+	 * Shared by the async intake and the synchronous "Publish Now" path.
 	 *
 	 * @param string $publish_mode Optional per-job publish mode ('draft'|'publish');
 	 *                             '' falls back to the global publishing setting.
+	 * @param bool   $force        When true, skip de-duplication so an explicit,
+	 *                             manual request always produces a fresh job.
 	 * @return Result<Job>
 	 */
-	public function enqueue_keyword( string $keyword, string $publish_mode = '' ): Result {
+	public function prepare( string $keyword, string $publish_mode = '', bool $force = false ): Result {
 		$keyword = trim( $keyword );
 		if ( '' === $keyword ) {
 			return Result::fail( ErrorType::Validation, 'The keyword is empty.', 'empty_keyword' );
@@ -73,13 +76,20 @@ final class JobService {
 		}
 
 		$idempotency_key = $this->idempotency_key( $keyword );
-		$existing        = $this->jobs->find_by_idempotency_key( $idempotency_key );
-		if ( null !== $existing ) {
-			$this->logger->info(
-				'Duplicate intake ignored; returning existing job.',
-				array( 'job_id' => $existing->id, 'keyword' => $keyword )
-			);
-			return Result::success( $existing );
+
+		if ( ! $force ) {
+			$existing = $this->jobs->find_by_idempotency_key( $idempotency_key );
+			if ( null !== $existing ) {
+				$this->logger->info(
+					'Duplicate intake ignored; returning existing job.',
+					array( 'job_id' => $existing->id, 'keyword' => $keyword )
+				);
+				return Result::success( $existing );
+			}
+		} else {
+			// A forced run gets a unique key so repeated manual tests each create
+			// a new job (and a new post) rather than colliding on the same topic.
+			$idempotency_key .= ':' . substr( md5( uniqid( '', true ) ), 0, 10 );
 		}
 
 		$estimate = $this->estimate_for( $model );
@@ -100,8 +110,27 @@ final class JobService {
 			)
 		);
 
+		return Result::success( $job );
+	}
+
+	/**
+	 * De-dupe, budget-check, create, and enqueue a job for a keyword/topic.
+	 *
+	 * @param string $publish_mode Optional per-job publish mode ('draft'|'publish');
+	 *                             '' falls back to the global publishing setting.
+	 * @return Result<Job>
+	 */
+	public function enqueue_keyword( string $keyword, string $publish_mode = '' ): Result {
+		$prepared = $this->prepare( $keyword, $publish_mode );
+		if ( $prepared->is_failure() ) {
+			return $prepared;
+		}
+
+		/** @var Job $job */
+		$job = $prepared->value();
+
 		$this->queue->enqueue_job( $job->id );
-		$this->logger->info( 'Job enqueued.', array( 'job_id' => $job->id, 'keyword' => $keyword ) );
+		$this->logger->info( 'Job enqueued.', array( 'job_id' => $job->id, 'keyword' => $job->keyword ) );
 
 		return Result::success( $job );
 	}

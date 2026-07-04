@@ -646,6 +646,36 @@
 .cerneo-pill--failed       { background: var(--c-danger-soft); color: var(--c-danger); }
 .cerneo-pill--skipped      { background: #f1f3f6; color: #a1a1aa; }
 
+/* Publish Now card */
+.cerneo-publish-now {
+	border: 1px solid var(--c-primary);
+	box-shadow: 0 0 0 3px var(--c-primary-soft);
+}
+
+.cerneo-publish-now h2 { color: var(--c-primary); }
+
+.cerneo-inline-radios {
+	display: flex;
+	gap: 16px;
+	border: 0;
+	margin: 0;
+	padding: 0;
+}
+
+.cerneo-inline-radios label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	color: var(--c-text-soft);
+}
+
+.cerneo-publish-now__wait {
+	margin-top: 10px;
+	color: var(--c-primary);
+	font-weight: 600;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.cerneo *,
 	.cerneo *::before,

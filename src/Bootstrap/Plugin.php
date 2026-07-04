@@ -490,6 +490,7 @@ final class Plugin {
 				$c->get( 'circuit_breaker' ),
 				$c->get( 'topic_repository' ),
 				$c->get( 'topic_planner' ),
+				$c->get( 'pipeline_runner' ),
 			)
 		);
 

@@ -90,16 +90,6 @@ final class AutomationPage extends AbstractPage {
 				<h2><?php esc_html_e( 'Schedule & limits', 'cerneo-ai-publisher' ); ?></h2>
 
 				<p class="cerneo-field">
-					<label for="cerneo-cadence"><?php esc_html_e( 'Cadence', 'cerneo-ai-publisher' ); ?></label>
-					<?php $cadence = (string) ( $a['cadence'] ?? 'weekly' ); ?>
-					<select id="cerneo-cadence" name="cerneo_cadence" class="cerneo-input">
-						<option value="daily" <?php selected( $cadence, 'daily' ); ?>><?php esc_html_e( 'Daily', 'cerneo-ai-publisher' ); ?></option>
-						<option value="weekly" <?php selected( $cadence, 'weekly' ); ?>><?php esc_html_e( 'Weekly', 'cerneo-ai-publisher' ); ?></option>
-						<option value="monthly" <?php selected( $cadence, 'monthly' ); ?>><?php esc_html_e( 'Monthly', 'cerneo-ai-publisher' ); ?></option>
-					</select>
-				</p>
-
-				<p class="cerneo-field">
 					<label for="cerneo-auto-mode"><?php esc_html_e( 'Publish mode', 'cerneo-ai-publisher' ); ?></label>
 					<?php $mode = (string) ( $a['mode'] ?? 'draft' ); ?>
 					<select id="cerneo-auto-mode" name="cerneo_auto_mode" class="cerneo-input">
