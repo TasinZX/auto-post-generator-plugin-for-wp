@@ -3,7 +3,7 @@
  * Plugin Name:       Cerneo AI Publisher
  * Plugin URI:        https://example.com/cerneo-ai-publisher
  * Description:       Turn topics into published WordPress posts with OpenAI — content, images, and SEO, fully automatic. Includes autonomous mode, a content calendar, and instant Publish Now testing.
- * Version:           2.1.1
+ * Version:           2.2.0
  * Requires at least: 6.0
  * Requires PHP:      8.2
  * Author:            Cerneo
@@ -38,7 +38,7 @@ if ( defined( 'CERNEO_VERSION' ) ) {
 /**
  * Plugin constants. Every constant is prefixed CERNEO_ to avoid collisions.
  */
-define( 'CERNEO_VERSION', '2.1.1' );
+define( 'CERNEO_VERSION', '2.2.0' );
 define( 'CERNEO_MIN_PHP', '8.2' );
 define( 'CERNEO_MIN_WP', '6.0' );
 define( 'CERNEO_PLUGIN_FILE', __FILE__ );

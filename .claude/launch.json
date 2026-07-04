@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "wifi-sense",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["C:\\Users\\XoTo\\Desktop\\wifi-sense\\main.py"],
+      "port": 8420
+    }
+  ]
+}

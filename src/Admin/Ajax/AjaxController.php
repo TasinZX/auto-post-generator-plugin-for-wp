@@ -159,16 +159,20 @@ final class AjaxController {
 				);
 			}
 
-			$status = (string) get_post_status( $post_id );
+			$status     = (string) get_post_status( $post_id );
+			$validation = $this->validation_for( $post_id );
+
 			$payload['result'] = array(
-				'post_id'   => $post_id,
-				'title'     => get_the_title( $post_id ),
-				'status'    => $status,
-				'published' => 'publish' === $status,
-				'when'      => get_the_date( '', $post_id ) . ' ' . get_the_time( '', $post_id ),
-				'edit_url'  => (string) get_edit_post_link( $post_id, 'raw' ),
-				'view_url'  => (string) get_permalink( $post_id ),
-				'seo_score' => (int) get_post_meta( $post_id, '_cerneo_seo_score', true ),
+				'post_id'    => $post_id,
+				'title'      => get_the_title( $post_id ),
+				'status'     => $status,
+				'published'  => 'publish' === $status,
+				'complete'   => $validation['passed'],
+				'when'       => get_the_date( '', $post_id ) . ' ' . get_the_time( '', $post_id ),
+				'edit_url'   => (string) get_edit_post_link( $post_id, 'raw' ),
+				'view_url'   => (string) get_permalink( $post_id ),
+				'seo_score'  => (int) get_post_meta( $post_id, '_cerneo_seo_score', true ),
+				'checklist'  => $validation['items'],
 			);
 		}
 
@@ -189,6 +193,25 @@ final class AjaxController {
 			$out[ $stage ] = $status->value;
 		}
 		return $out;
+	}
+
+	/**
+	 * Read the stored completeness checklist for a post.
+	 *
+	 * @return array{passed: bool, items: array<int, array<string, mixed>>}
+	 */
+	private function validation_for( int $post_id ): array {
+		$raw = get_post_meta( $post_id, '_cerneo_validation', true );
+		if ( is_string( $raw ) && '' !== $raw ) {
+			$decoded = json_decode( $raw, true );
+			if ( is_array( $decoded ) && isset( $decoded['items'] ) && is_array( $decoded['items'] ) ) {
+				return array(
+					'passed' => ! empty( $decoded['passed'] ),
+					'items'  => $decoded['items'],
+				);
+			}
+		}
+		return array( 'passed' => true, 'items' => array() );
 	}
 
 	/**

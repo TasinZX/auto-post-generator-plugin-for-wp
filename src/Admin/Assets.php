@@ -57,6 +57,7 @@ final class Assets {
 					'error'         => __( 'Request failed. Please try again.', 'cerneo-ai-publisher' ),
 					'published'     => __( 'Post published successfully!', 'cerneo-ai-publisher' ),
 					'draftSaved'    => __( 'Draft saved successfully!', 'cerneo-ai-publisher' ),
+					'heldReview'    => __( 'Held as draft — some checks did not pass', 'cerneo-ai-publisher' ),
 					'failedHead'    => __( 'Generation failed', 'cerneo-ai-publisher' ),
 					'failedAt'      => __( 'Failed at', 'cerneo-ai-publisher' ),
 					'titleLabel'    => __( 'Title', 'cerneo-ai-publisher' ),

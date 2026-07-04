@@ -47,6 +47,7 @@ use Cerneo\Pipeline\Stages\PublishStage;
 use Cerneo\Provider\ModelRegistry;
 use Cerneo\Provider\OpenAIClient;
 use Cerneo\Provider\ProviderClient;
+use Cerneo\Publishing\PrePublishValidator;
 use Cerneo\Publishing\SeoMeta;
 use Cerneo\Publishing\WpPostPublisher;
 use Cerneo\Seo\SeoScorer;
@@ -313,6 +314,11 @@ final class Plugin {
 
 		$container->singleton( 'seo_meta', static fn (): SeoMeta => new SeoMeta() );
 
+		$container->singleton(
+			'pre_publish_validator',
+			static fn ( Container $c ): PrePublishValidator => new PrePublishValidator( $c->get( 'settings' ) )
+		);
+
 		$container->singleton( 'media_importer', static fn (): WpMediaImporter => new WpMediaImporter() );
 
 		$container->singleton(
@@ -366,7 +372,7 @@ final class Plugin {
 						$c->get( 'internal_linker' ),
 					),
 					new ImagesStage( $c->get( 'image_service' ) ),
-					new PublishStage( $c->get( 'post_publisher' ), $c->get( 'seo_meta' ) ),
+					new PublishStage( $c->get( 'post_publisher' ), $c->get( 'seo_meta' ), $c->get( 'pre_publish_validator' ) ),
 				)
 			)
 		);

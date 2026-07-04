@@ -777,7 +777,41 @@
 }
 
 .cerneo-result--ok { background: var(--c-success-soft); border-color: #bbf7d0; }
+.cerneo-result--warn { background: var(--c-warning-soft); border-color: #fde68a; }
 .cerneo-result--error { background: var(--c-danger-soft); border-color: #fecaca; }
+
+.cerneo-result--warn .cerneo-result__icon { background: var(--c-warning); }
+.cerneo-result--warn .cerneo-result__head { color: #78350f; }
+
+/* Completeness checklist */
+.cerneo-checklist {
+	list-style: none;
+	margin: 4px 0 12px;
+	padding: 0;
+	display: grid;
+	gap: 3px;
+}
+
+.cerneo-check {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	font-size: 13px;
+	color: var(--c-text);
+}
+
+.cerneo-check__mark {
+	flex: none;
+	width: 16px;
+	text-align: center;
+	font-weight: 700;
+}
+
+.cerneo-check--pass .cerneo-check__mark { color: var(--c-success); }
+.cerneo-check--warn .cerneo-check__mark { color: var(--c-warning); }
+.cerneo-check--fail .cerneo-check__mark { color: var(--c-danger); }
+.cerneo-check--fail { color: var(--c-danger); font-weight: 600; }
+.cerneo-check em { color: var(--c-text-soft); font-style: normal; font-size: 12px; }
 
 .cerneo-result__icon {
 	flex: none;

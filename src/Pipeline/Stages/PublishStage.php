@@ -14,28 +14,24 @@ use Cerneo\Pipeline\PipelineContext;
 use Cerneo\Pipeline\Stage;
 use Cerneo\Publishing\PostData;
 use Cerneo\Publishing\PostPublisher;
+use Cerneo\Publishing\PrePublishValidator;
 use Cerneo\Publishing\SeoMeta;
 use Cerneo\Support\ErrorType;
 use Cerneo\Support\Result;
 
 /**
- * The final stage: weaves the generated inline images into the content, runs a
- * lightweight sanity check (a too-short article is saved as a draft instead of
- * published), creates or updates the WordPress post, sets the featured image,
- * and writes SEO meta + JSON-LD. Idempotent — a re-run updates the same post
- * via the job's stored post id rather than creating a duplicate.
+ * The final stage: weaves the generated inline images into the content, runs the
+ * pre-publish completeness gate (holding incomplete posts as drafts), creates or
+ * updates the WordPress post, sets the featured image, and writes SEO meta across
+ * whichever SEO plugin is active. Idempotent — a re-run updates the same post via
+ * the job's stored post id rather than creating a duplicate.
  */
 final class PublishStage implements Stage {
-
-	/**
-	 * Publish is downgraded to draft when the article has fewer words than
-	 * this fraction of the configured target.
-	 */
-	private const MIN_LENGTH_RATIO = 0.4;
 
 	public function __construct(
 		private readonly PostPublisher $publisher,
 		private readonly ?SeoMeta $seo = null,
+		private readonly ?PrePublishValidator $validator = null,
 	) {}
 
 	public function stage(): PipelineStage {
@@ -58,9 +54,22 @@ final class PublishStage implements Stage {
 		$content = $this->inject_inline_images( $content, $images );
 
 		$seo_score = isset( $assembled['seo_score'] ) ? (int) $assembled['seo_score'] : 100;
-		$status    = $this->post_status( $context, $content, $seo_score );
 		$category  = (int) $settings->get( 'publishing.category_id', 0 );
-		$faq       = ( isset( $assembled['faq'] ) && is_array( $assembled['faq'] ) ) ? $assembled['faq'] : array();
+		$categories = $category > 0 ? array( $category ) : array();
+		$tags       = $this->tag_names( $settings->get( 'publishing.tags', array() ) );
+		$faq        = ( isset( $assembled['faq'] ) && is_array( $assembled['faq'] ) ) ? $assembled['faq'] : array();
+
+		$featured = isset( $images['featured_attachment'] ) && is_int( $images['featured_attachment'] )
+			? $images['featured_attachment']
+			: 0;
+
+		// Completeness gate: verify every required piece before going live. If
+		// anything required is missing the post is held as a draft, never published.
+		$validation = null !== $this->validator
+			? $this->validator->validate( $assembled, $images, $content, $featured, $categories, $tags )
+			: array( 'passed' => true, 'items' => array() );
+
+		$status = $this->post_status( $context, (bool) $validation['passed'] );
 
 		$data = new PostData(
 			title: $this->str( $assembled, 'title', $context->job->keyword ),
@@ -72,9 +81,10 @@ final class PublishStage implements Stage {
 				'_cerneo_job_id'          => $context->job->id,
 				'_cerneo_generation_cost' => round( $context->job->cost_total, 6 ),
 				'_cerneo_seo_score'       => $seo_score,
+				'_cerneo_validation'      => (string) wp_json_encode( $validation ),
 			),
-			categories: $category > 0 ? array( $category ) : array(),
-			tags: $this->tag_names( $settings->get( 'publishing.tags', array() ) ),
+			categories: $categories,
+			tags: $tags,
 		);
 
 		$existing = $context->job->post_id;
@@ -89,9 +99,6 @@ final class PublishStage implements Stage {
 		$post_id = (int) $result->value();
 		$context->services->jobs->set_post_id( $context->job->id, $post_id );
 
-		$featured = isset( $images['featured_attachment'] ) && is_int( $images['featured_attachment'] )
-			? $images['featured_attachment']
-			: 0;
 		if ( $featured > 0 ) {
 			set_post_thumbnail( $post_id, $featured );
 		}
@@ -101,39 +108,50 @@ final class PublishStage implements Stage {
 			$this->str( $assembled, 'title', '' ),
 			$this->str( $assembled, 'meta_description', '' ),
 			$this->str( $assembled, 'focus_keyword', $context->job->keyword ),
-			$faq
+			$faq,
+			$featured > 0 ? (string) wp_get_attachment_url( $featured ) : ''
 		);
 
 		$context->save_payload(
 			$this->stage()->value,
 			array(
-				'post_id' => $post_id,
-				'status'  => $status,
+				'post_id'    => $post_id,
+				'status'     => $status,
+				'validation' => $validation,
 			)
 		);
 
-		$context->services->logger->info(
-			'Post published.',
-			array(
-				'job_id'  => $context->job->id,
-				'post_id' => $post_id,
-				'status'  => $status,
-			)
-		);
+		if ( ! $validation['passed'] ) {
+			$context->services->logger->warning(
+				'Article held as draft — completeness check found missing required items.',
+				array(
+					'job_id'  => $context->job->id,
+					'post_id' => $post_id,
+					'failed'  => $this->failed_keys( $validation ),
+				)
+			);
+		} else {
+			$context->services->logger->info(
+				'Post published.',
+				array(
+					'job_id'  => $context->job->id,
+					'post_id' => $post_id,
+					'status'  => $status,
+				)
+			);
+		}
 
 		return Result::success( null );
 	}
 
 	/**
 	 * The target post status. A per-job publish mode (set by automation or the
-	 * custom-post form) wins over the global setting. Publish is downgraded to
-	 * draft when the article is clearly too short, or when its SEO quality score
-	 * is below the configured threshold — so nothing weak goes live unreviewed.
+	 * custom-post form) wins over the global setting, and a failed completeness
+	 * check always forces a draft so incomplete content never goes live.
 	 */
-	private function post_status( PipelineContext $context, string $content, int $seo_score ): string {
+	private function post_status( PipelineContext $context, bool $validation_passed ): string {
 		$settings = $context->services->settings;
 
-		// Per-job override first, then the global default.
 		$mode = '' !== $context->job->publish_mode
 			? $context->job->publish_mode
 			: (string) $settings->get( 'publishing.mode', 'publish' );
@@ -143,35 +161,23 @@ final class PublishStage implements Stage {
 			return 'draft';
 		}
 
-		$target = max( 1, (int) $settings->get( 'content.target_words', 1500 ) );
-		$words  = str_word_count( wp_strip_all_tags( $content ) );
+		return $validation_passed ? 'publish' : 'draft';
+	}
 
-		if ( $words < (int) ( $target * self::MIN_LENGTH_RATIO ) ) {
-			$context->services->logger->warning(
-				'Article shorter than expected — saved as draft instead of publishing.',
-				array(
-					'job_id' => $context->job->id,
-					'words'  => $words,
-					'target' => $target,
-				)
-			);
-			return 'draft';
+	/**
+	 * The keys of required checklist items that failed.
+	 *
+	 * @param array{passed: bool, items: array<int, array<string, mixed>>} $validation Validation result.
+	 * @return array<int, string>
+	 */
+	private function failed_keys( array $validation ): array {
+		$out = array();
+		foreach ( $validation['items'] as $item ) {
+			if ( ( $item['required'] ?? false ) && 'fail' === ( $item['status'] ?? '' ) ) {
+				$out[] = (string) ( $item['key'] ?? '' );
+			}
 		}
-
-		$min_score = (int) $settings->get( 'seo.min_score', 0 );
-		if ( $min_score > 0 && $seo_score < $min_score ) {
-			$context->services->logger->warning(
-				'Article held for review — SEO score below threshold.',
-				array(
-					'job_id'    => $context->job->id,
-					'seo_score' => $seo_score,
-					'threshold' => $min_score,
-				)
-			);
-			return 'draft';
-		}
-
-		return 'publish';
+		return $out;
 	}
 
 	/**

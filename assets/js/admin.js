@@ -208,9 +208,19 @@
 			fill.style.width = '100%';
 			result = result || {};
 
-			var heading = result.published
-				? ( i18n.published || 'Post published successfully!' )
-				: ( i18n.draftSaved || 'Draft saved successfully!' );
+			// "complete" = every required completeness check passed. When it did
+			// not, the post was deliberately held as a draft instead of published.
+			var held = ( false === result.complete ) || ! result.published;
+			var ok = result.published && false !== result.complete;
+
+			var heading;
+			if ( ok ) {
+				heading = i18n.published || 'Post published successfully!';
+			} else if ( false === result.complete ) {
+				heading = i18n.heldReview || 'Held as draft — some checks did not pass';
+			} else {
+				heading = i18n.draftSaved || 'Draft saved successfully!';
+			}
 
 			var rows = '';
 			rows += '<div class="cerneo-result__row"><span>' + esc( i18n.titleLabel || 'Title' ) + '</span><strong>' + esc( result.title ) + '</strong></div>';
@@ -229,15 +239,32 @@
 				actions += '<a class="cerneo-btn cerneo-btn--ghost" href="' + esc( result.edit_url ) + '">' + esc( i18n.editPost || 'Edit Post' ) + '</a>';
 			}
 
-			resultEl.className = 'cerneo-result cerneo-result--ok';
+			resultEl.className = 'cerneo-result ' + ( ok ? 'cerneo-result--ok' : 'cerneo-result--warn' );
 			resultEl.innerHTML =
-				'<div class="cerneo-result__icon" aria-hidden="true">✓</div>' +
+				'<div class="cerneo-result__icon" aria-hidden="true">' + ( ok ? '✓' : '!' ) + '</div>' +
 				'<div class="cerneo-result__body">' +
 					'<div class="cerneo-result__head">' + esc( heading ) + '</div>' +
 					'<div class="cerneo-result__rows">' + rows + '</div>' +
+					checklistHtml( result.checklist ) +
 					'<div class="cerneo-result__actions">' + actions + '</div>' +
 				'</div>';
 			resultEl.hidden = false;
+		}
+
+		function checklistHtml( items ) {
+			if ( ! items || ! items.length ) {
+				return '';
+			}
+			var lis = '';
+			items.forEach( function ( it ) {
+				var mark = '✓';
+				var cls = 'pass';
+				if ( 'fail' === it.status ) { mark = '✕'; cls = 'fail'; }
+				else if ( 'warn' === it.status ) { mark = '–'; cls = 'warn'; }
+				var note = it.note ? ' <em>' + esc( it.note ) + '</em>' : '';
+				lis += '<li class="cerneo-check cerneo-check--' + cls + '"><span class="cerneo-check__mark" aria-hidden="true">' + mark + '</span>' + esc( it.label ) + note + '</li>';
+			} );
+			return '<ul class="cerneo-checklist">' + lis + '</ul>';
 		}
 
 		function fail( message, stageLabel ) {

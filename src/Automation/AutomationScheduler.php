@@ -100,12 +100,25 @@ final class AutomationScheduler {
 			}
 
 			match ( $job->status ) {
-				JobStatus::Completed      => $this->topics->mark_published( $topic->id, (int) ( $job->post_id ?? 0 ) ),
+				JobStatus::Completed      => $this->settle_completed( $topic->id, (int) ( $job->post_id ?? 0 ) ),
 				JobStatus::NeedsAttention => $this->topics->set_state( $topic->id, TopicState::NeedsReview ),
 				JobStatus::Failed, JobStatus::Cancelled => $this->topics->set_state( $topic->id, TopicState::Failed ),
 				default                   => null, // Still running/paused; check again next tick.
 			};
 		}
+	}
+
+	/**
+	 * Settle a completed job's topic: a live post counts as published; a post the
+	 * completeness gate held back as a draft is surfaced as "needs review" so the
+	 * operator knows to look, rather than being reported as published.
+	 */
+	private function settle_completed( int $topic_id, int $post_id ): void {
+		if ( $post_id > 0 && 'draft' === get_post_status( $post_id ) ) {
+			$this->topics->set_state( $topic_id, TopicState::NeedsReview );
+			return;
+		}
+		$this->topics->mark_published( $topic_id, $post_id );
 	}
 
 	/**
